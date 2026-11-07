@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Помещения{% endblock %}
+{% block content %}
+<div class="card"><h2>Помещения</h2><table>
+<tr><th>Номер</th><th>Наименование</th><th>Этаж</th><th>Описание</th></tr>
+{% for r in rooms %}<tr><td>{{ r.number }}</td><td>{{ r.name }}</td><td>{{ r.floor or '—' }}</td><td>{{ r.description or '—' }}</td></tr>
+{% else %}<tr><td colspan="4">Нет данных</td></tr>{% endfor %}
+</table></div>
+{% endblock %}

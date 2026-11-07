@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Сотрудники{% endblock %}
+{% block content %}
+<div class="card"><h2>Сотрудники</h2><table>
+<tr><th>ФИО</th><th>Должность</th><th>Подразделение</th><th>Кабинет</th><th>E-mail</th></tr>
+{% for e in employees %}<tr>
+<td>{{ e.last_name }} {{ e.first_name }} {{ e.middle_name or '' }}</td>
+<td>{{ e.position or '—' }}</td><td>{{ e.department.name if e.department else '—' }}</td>
+<td>{{ e.work_room.number if e.work_room else '—' }}</td><td>{{ e.email or '—' }}</td>
+</tr>{% else %}<tr><td colspan="5">Нет данных</td></tr>{% endfor %}
+</table></div>
+{% endblock %}
