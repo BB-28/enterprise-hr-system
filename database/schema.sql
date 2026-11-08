@@ -56,6 +56,18 @@ CREATE TABLE employee_room (
     PRIMARY KEY (employee_id, room_id)
 );
 
+CREATE TABLE attendance_record (
+    id SERIAL PRIMARY KEY,
+    employee_id INTEGER NOT NULL REFERENCES employee(id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ NOT NULL,
+    ended_at TIMESTAMPTZ,
+    CONSTRAINT ck_attendance_valid_interval
+        CHECK (ended_at IS NULL OR ended_at >= started_at)
+);
+
+CREATE INDEX idx_attendance_employee_started
+    ON attendance_record(employee_id, started_at);
+
 CREATE INDEX idx_employee_department ON employee(department_id);
 CREATE INDEX idx_employee_manager ON employee(manager_id);
 CREATE INDEX idx_employee_room ON employee(work_room_id);

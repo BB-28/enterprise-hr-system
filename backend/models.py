@@ -1,4 +1,8 @@
-from sqlalchemy import ForeignKey, String, Integer, Text
+from datetime import datetime
+
+from sqlalchemy import (
+    CheckConstraint, DateTime, ForeignKey, Index, String, Integer, Text,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
 
@@ -44,6 +48,9 @@ class Employee(Base):
     subordinates: Mapped[list["Employee"]] = relationship("Employee", back_populates="manager", foreign_keys=[manager_id])
     authorized_rooms: Mapped[list["Room"]] = relationship("Room", secondary="employee_room", back_populates="authorized_employees")
     headed_departments: Mapped[list["Department"]] = relationship("Department", back_populates="head", foreign_keys="Department.head_id")
+    attendance_records: Mapped[list["AttendanceRecord"]] = relationship(
+        "AttendanceRecord", back_populates="employee", cascade="all, delete-orphan"
+    )
 
 class Department(Base):
     __tablename__ = "department"
@@ -63,3 +70,27 @@ class EmployeeRoom(Base):
     __tablename__ = "employee_room"
     employee_id: Mapped[int] = mapped_column(ForeignKey("employee.id"), primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey("room.id"), primary_key=True)
+
+
+class AttendanceRecord(Base):
+    """Интервал присутствия сотрудника на рабочем месте."""
+
+    __tablename__ = "attendance_record"
+    __table_args__ = (
+        CheckConstraint(
+            "ended_at IS NULL OR ended_at >= started_at",
+            name="ck_attendance_valid_interval",
+        ),
+        Index("idx_attendance_employee_started", "employee_id", "started_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"), nullable=False
+    )
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    ended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+    employee: Mapped["Employee"] = relationship(
+        "Employee", back_populates="attendance_records"
+    )
