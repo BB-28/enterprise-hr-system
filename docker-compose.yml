@@ -1,23 +1,23 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: personnel_registry_db
+    container_name: enterprise_hr_system_db
     restart: unless-stopped
     environment:
-      POSTGRES_DB: personnel
-      POSTGRES_USER: personnel
-      POSTGRES_PASSWORD: personnel
+      POSTGRES_DB: enterprise_hr_system
+      POSTGRES_USER: enterprise_hr_system
+      POSTGRES_PASSWORD: enterprise
     ports:
       - "5432:5432"
     volumes:
-      - personnel_pgdata:/var/lib/postgresql/data
-      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./db/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
+      - enterprise_hr_system_data:/var/lib/postgresql/data
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/02-seed.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U personnel -d personnel"]
+      test: ["CMD-SHELL", "pg_isready -U enterprise_hr_system -d enterprise_hr_system"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 10
 
 volumes:
-  personnel_pgdata:
+  enterprise_hr_system_data:

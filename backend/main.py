@@ -6,17 +6,22 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .services import get_departments, get_employees, get_rooms, report_counts
 from fastapi.staticfiles import StaticFiles
+from backend.models import *
+from backend.services import *
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
 
-BASE_DIR = Path(__file__).resolve().parent
-app = FastAPI(title="Система учета кадров")
+app = FastAPI(title="Enterprise HR System")
+
+templates = Jinja2Templates(
+    directory=str(ROOT_DIR / "frontend" / "templates")
+)
+
 app.mount(
     "/static",
-    StaticFiles(directory=BASE_DIR / "static"),
+    StaticFiles(directory=ROOT_DIR / "frontend" / "static"),
     name="static"
 )
-templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
-
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
