@@ -6,6 +6,9 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .services import get_departments, get_employees, get_rooms, report_counts
 from fastapi.staticfiles import StaticFiles
+from datetime import date
+from fastapi import Query
+from .services import get_monthly_work_report
 
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -23,6 +26,20 @@ def index(request: Request, db: Session = Depends(get_db)):
         request=request,
         name="index.html",
         context={"counts": report_counts(db)},
+    )
+
+@app.get("/reports/time", response_class=HTMLResponse)
+def time_report(
+    request: Request,
+    year: int = Query(default=date.today().year, ge=2000, le=2100),
+    month: int = Query(default=date.today().month, ge=1, le=12),
+    db: Session = Depends(get_db),
+):
+    report = get_monthly_work_report(db, year, month)
+    return templates.TemplateResponse(
+        request=request,
+        name="time_report.html",
+        context={"report": report, "year": year, "month": month},
     )
 
 @app.get("/employees", response_class=HTMLResponse)

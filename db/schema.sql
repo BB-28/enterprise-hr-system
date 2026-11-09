@@ -61,3 +61,16 @@ CREATE INDEX idx_employee_manager ON employee(manager_id);
 CREATE INDEX idx_employee_room ON employee(work_room_id);
 CREATE INDEX idx_department_parent ON department(parent_id);
 CREATE INDEX idx_department_head ON department(head_id);
+
+CREATE TABLE IF NOT EXISTS work_time (
+    id SERIAL PRIMARY KEY,
+    employee_id INTEGER NOT NULL
+        REFERENCES employee(id) ON DELETE CASCADE,
+    work_date DATE NOT NULL,
+    started_at TIME NOT NULL,
+    ended_at TIME NOT NULL,
+    break_minutes INTEGER NOT NULL DEFAULT 0
+        CHECK (break_minutes >= 0),
+    CHECK (ended_at > started_at),
+    UNIQUE (employee_id, work_date)
+);

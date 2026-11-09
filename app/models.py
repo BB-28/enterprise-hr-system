@@ -1,6 +1,8 @@
 from sqlalchemy import ForeignKey, String, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
+from datetime import date, time
+from sqlalchemy import Date, Time
 
 class DepartmentType(Base):
     __tablename__ = "department_type"
@@ -63,3 +65,18 @@ class EmployeeRoom(Base):
     __tablename__ = "employee_room"
     employee_id: Mapped[int] = mapped_column(ForeignKey("employee.id"), primary_key=True)
     room_id: Mapped[int] = mapped_column(ForeignKey("room.id"), primary_key=True)
+
+class WorkTime(Base):
+    __tablename__ = "work_time"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    employee_id: Mapped[int] = mapped_column(
+        ForeignKey("employee.id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    work_date: Mapped[date] = mapped_column(Date, nullable=False)
+    started_at: Mapped[time] = mapped_column(Time, nullable=False)
+    ended_at: Mapped[time] = mapped_column(Time, nullable=False)
+    break_minutes: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0
+    )

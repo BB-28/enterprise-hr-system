@@ -66,3 +66,7 @@ INSERT INTO employee_room(employee_id,room_id)
 SELECT e.id,r.id FROM employee e,room r WHERE e.email='sidorov@example.local' AND r.number='201' ON CONFLICT DO NOTHING;
 INSERT INTO employee_room(employee_id,room_id)
 SELECT e.id,r.id FROM employee e,room r WHERE e.email='kuznetsov@example.local' AND r.number='301' ON CONFLICT DO NOTHING;
+INSERT INTO work_time
+    (employee_id, work_date, started_at, ended_at, break_minutes)
+VALUES
+    (1, '2026-11-09', '09:00', '18:00', 60);

@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Рабочее время{% endblock %}
+{% block content %}
+<section class="card">
+  <h2>Отчёт по рабочему времени</h2>
+
+  <form class="report-filter" method="get" action="/reports/time">
+    <label for="month">Месяц</label>
+    <select id="month" name="month">
+      {% for m in range(1, 13) %}
+      <option value="{{ m }}" {% if m == month %}selected{% endif %}>{{ m }}</option>
+      {% endfor %}
+    </select>
+
+    <label for="year">Год</label>
+    <input id="year" type="number" name="year" value="{{ year }}" min="2000" max="2100">
+    <button type="submit">Показать</button>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Сотрудник</th><th>Рабочих дней</th><th>Отработано часов</th></tr>
+      </thead>
+      <tbody>
+        {% for employee, totals in report.items() %}
+        <tr>
+          <td>{{ employee }}</td>
+          <td>{{ totals.days }}</td>
+          <td>{{ "%.2f"|format(totals.hours) }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3">За выбранный месяц записей нет.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
