@@ -1,0 +1,12 @@
+{% extends "registry.html" %}
+{% block title %}Справочники{% endblock %}
+{% block registries %}
+{% call registry("Типы сотрудников", "employee-types", "Добавить тип сотрудника", "Редактировать тип сотрудника") %}
+{{ table([("Наименование", "name")]) }}
+{% endcall %}
+{% call registry("Типы подразделений", "department-types", "Добавить тип подразделения", "Редактировать тип подразделения") %}
+{{ table([("Наименование", "name")]) }}
+{% endcall %}
+{% endblock %}
+{% block employee_types_fields %}{{ field("name", "Наименование", 100, true) }}{% endblock %}
+{% block department_types_fields %}{{ field("name", "Наименование", 100, true) }}{% endblock %}

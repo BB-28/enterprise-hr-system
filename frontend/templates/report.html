@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Отчёт по сотрудникам{% endblock %}
+{% block content %}
+<section class="card report">
+  <h2>Отчёт по сотрудникам</h2>
+  <p>Выберите подразделения и помещения. Отчёт покажет сотрудников из выбранных подразделений, у которых достаточно непосредственных подчинённых и допусков к выбранным помещениям.</p>
+  <form id="report-filters">
+    <fieldset class="report-fields" disabled>
+      <legend>Фильтры отчёта</legend>
+      <label>Минимум подчинённых <input type="number" name="min_subordinates" min="0" step="1" value="3" required></label>
+      <label>Минимум доступных помещений <input type="number" name="min_authorized_rooms" min="0" step="1" value="2" required></label>
+      <label>Минимум часов за прошлый месяц <input type="number" name="min_hours_last_month" min="0" step="any" placeholder="Необязательно"></label>
+    </fieldset>
+    <div class="report-choices">
+      <fieldset disabled><legend>Подразделения</legend><div class="choices" data-departments></div></fieldset>
+      <fieldset disabled><legend>Помещения</legend><div class="choices" data-rooms></div></fieldset>
+    </div>
+    <p class="hint">Пустой список отключает соответствующий фильтр. Для порога в 2 помещения отметьте хотя бы два.</p>
+    <button type="submit" disabled>Сформировать отчёт</button>
+  </form>
+  <p role="status" id="report-status">Загрузка списков…</p>
+  <button type="button" id="retry-filters" hidden>Загрузить списки повторно</button>
+  <div class="table-wrap" id="report-results" hidden>
+    <table>
+      <thead><tr>
+        <th scope="col">ФИО</th><th scope="col">Должность</th><th scope="col">Подразделение</th>
+        <th scope="col">Руководитель</th><th scope="col">Подчинённые</th>
+        <th scope="col">Доступные помещения из списка</th><th scope="col">Часы за прошлый месяц</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+<script type="module" src="/static/report.js"></script>
+{% endblock %}

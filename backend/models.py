@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from sqlalchemy import (
-    CheckConstraint, DateTime, ForeignKey, Index, String, Integer, Text,
+    CheckConstraint, DateTime, ForeignKey, Index, String, Integer, Text, text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from .database import Base
@@ -82,6 +82,12 @@ class AttendanceRecord(Base):
             name="ck_attendance_valid_interval",
         ),
         Index("idx_attendance_employee_started", "employee_id", "started_at"),
+        Index(
+            "uq_attendance_one_open_per_employee",
+            "employee_id",
+            unique=True,
+            postgresql_where=text("ended_at IS NULL"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)

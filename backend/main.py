@@ -7,7 +7,7 @@ from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from .database import get_db
-from .services import get_departments, get_employees, get_rooms, report_counts
+from .services import get_employees, report_counts
 from .api import router as api_router
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -40,30 +40,33 @@ def index(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/employees", response_class=HTMLResponse)
-def employees(request: Request, db: Session = Depends(get_db)):
-    return templates.TemplateResponse(
-        request=request,
-        name="employees.html",
-        context={"employees": get_employees(db)},
-    )
+def employees(request: Request):
+    return templates.TemplateResponse(request=request, name="employees.html")
 
 
 @app.get("/departments", response_class=HTMLResponse)
-def departments(request: Request, db: Session = Depends(get_db)):
-    return templates.TemplateResponse(
-        request=request,
-        name="departments.html",
-        context={"departments": get_departments(db)},
-    )
+def departments(request: Request):
+    return templates.TemplateResponse(request=request, name="departments.html")
 
 
 @app.get("/rooms", response_class=HTMLResponse)
-def rooms(request: Request, db: Session = Depends(get_db)):
-    return templates.TemplateResponse(
-        request=request,
-        name="rooms.html",
-        context={"rooms": get_rooms(db)},
-    )
+def rooms(request: Request):
+    return templates.TemplateResponse(request=request, name="rooms.html")
+
+
+@app.get("/references", response_class=HTMLResponse)
+def references_page(request: Request):
+    return templates.TemplateResponse(request=request, name="references.html")
+
+
+@app.get("/attendance", response_class=HTMLResponse)
+def attendance_page(request: Request, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(request=request, name="attendance.html", context={"employees": get_employees(db)})
+
+
+@app.get("/reports/employees", response_class=HTMLResponse)
+def employee_report_page(request: Request):
+    return templates.TemplateResponse(request=request, name="report.html")
 
 
 @app.get("/health")

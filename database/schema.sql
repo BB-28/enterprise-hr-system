@@ -1,4 +1,5 @@
 DROP TABLE IF EXISTS employee_room CASCADE;
+DROP TABLE IF EXISTS attendance_record CASCADE;
 DROP TABLE IF EXISTS employee CASCADE;
 DROP TABLE IF EXISTS department CASCADE;
 DROP TABLE IF EXISTS room CASCADE;
@@ -67,6 +68,8 @@ CREATE TABLE attendance_record (
 
 CREATE INDEX idx_attendance_employee_started
     ON attendance_record(employee_id, started_at);
+CREATE UNIQUE INDEX uq_attendance_one_open_per_employee
+    ON attendance_record(employee_id) WHERE ended_at IS NULL;
 
 CREATE INDEX idx_employee_department ON employee(department_id);
 CREATE INDEX idx_employee_manager ON employee(manager_id);

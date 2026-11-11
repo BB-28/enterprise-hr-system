@@ -1,12 +1,47 @@
-{% extends "base.html" %}
+{% extends "registry.html" %}
 {% block title %}Сотрудники{% endblock %}
-{% block content %}
-<div class="card"><h2>Сотрудники</h2><table>
-<tr><th>ФИО</th><th>Должность</th><th>Подразделение</th><th>Кабинет</th><th>E-mail</th></tr>
-{% for e in employees %}<tr>
-<td>{{ e.last_name }} {{ e.first_name }} {{ e.middle_name or '' }}</td>
-<td>{{ e.position or '—' }}</td><td>{{ e.department.name if e.department else '—' }}</td>
-<td>{{ e.work_room.number if e.work_room else '—' }}</td><td>{{ e.email or '—' }}</td>
-</tr>{% else %}<tr><td colspan="5">Нет данных</td></tr>{% endfor %}
-</table></div>
+{% block registries %}
+{% call registry("Сотрудники", "employees", "Добавить сотрудника", "Редактировать сотрудника", "references") %}
+<div class="registry-filters">
+  <label>Поиск по ФИО или должности <input type="search" data-search></label>
+  <label>Подразделение <select data-department-filter></select></label>
+</div>
+{{ table([("ФИО", "full_name"), ("Должность", "position"), ("Подразделение", "department"),
+          ("Руководитель", "manager_name"), ("Кабинет", "work_room"), ("E-mail", "email")]) }}
+<dialog data-profile aria-labelledby="profile-title">
+  <h3 id="profile-title"></h3>
+  <dl class="profile-details"></dl>
+  <div class="actions">
+    <button type="button" data-edit-access>Настроить допуски</button>
+    <form method="dialog"><button class="secondary">Закрыть</button></form>
+  </div>
+</dialog>
+<dialog data-access aria-labelledby="access-title">
+  <form>
+    <h3 id="access-title">Доступ в помещения</h3>
+    <p data-employee-name></p>
+    <fieldset>
+      <legend>Разрешённые помещения</legend>
+      <div class="choices" data-room-choices></div>
+    </fieldset>
+    <p role="alert" data-error></p>
+    <div class="actions">
+      <button type="submit">Сохранить доступ</button>
+      <button type="button" data-close class="secondary">Отмена</button>
+    </div>
+  </form>
+</dialog>
+{% endcall %}
+{% endblock %}
+{% block employees_fields %}
+{{ field("last_name", "Фамилия", 100, true) }}
+{{ field("first_name", "Имя", 100, true) }}
+{{ field("middle_name", "Отчество", 100) }}
+{{ field("position", "Должность", 200) }}
+{{ field("email", "Электронная почта", 200, type="email") }}
+{{ field("phone", "Телефон", 50, type="tel") }}
+{{ relation("employee_type_id", "Тип сотрудника", "employee_types") }}
+{{ relation("department_id", "Подразделение", "departments") }}
+{{ relation("work_room_id", "Рабочий кабинет", "rooms") }}
+{{ relation("manager_id", "Непосредственный руководитель", "employees") }}
 {% endblock %}

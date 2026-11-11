@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% macro field(name, label, maxlength, required=false, type="text") %}
+<label>{{ label }} <input name="{{ name }}" type="{{ type }}" maxlength="{{ maxlength }}"{% if required %} required{% endif %}></label>
+{% endmacro %}
+{% macro relation(name, label, source) %}
+<label>{{ label }} <select name="{{ name }}" data-source="{{ source }}"></select></label>
+{% endmacro %}
+{% macro registry(title, resource, create_label, edit_label, source="") %}
+<section class="card registry" data-resource="{{ resource }}" data-source="{{ source }}">
+  <div class="section-heading">
+    <h2>{{ title }}</h2>
+    <button type="button" data-add disabled>{{ create_label }}</button>
+  </div>
+  <p role="status" data-status>Загрузка…</p>
+  <button type="button" data-retry hidden>Обновить список</button>
+  <div data-content hidden>
+    {{ caller() }}
+  </div>
+  <dialog data-editor aria-label="{{ title }}">
+    <form>
+      <h3 data-editor-title data-create-label="{{ create_label }}" data-edit-label="{{ edit_label }}"></h3>
+      <fieldset class="editor-fields">
+        {{ self[resource.replace("-", "_") ~ "_fields"]() }}
+      </fieldset>
+      <p role="alert" data-error></p>
+      <div class="actions">
+        <button type="submit">Сохранить</button>
+        <button type="button" data-close class="secondary">Отмена</button>
+      </div>
+    </form>
+  </dialog>
+</section>
+{% endmacro %}
+{% macro table(columns) %}
+<div class="table-wrap">
+  <table class="registry-table">
+    <thead><tr>
+      {% for label, key in columns %}<th scope="col" data-field="{{ key }}">{{ label }}</th>{% endfor %}
+      <th scope="col">Действия</th>
+    </tr></thead>
+    <tbody data-list></tbody>
+  </table>
+</div>
+{% endmacro %}
+{% block content %}
+{% block registries %}{% endblock %}
+<script type="module" src="/static/registry.js"></script>
+{% endblock %}

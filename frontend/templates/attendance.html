@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% block title %}Рабочее время{% endblock %}{% block content %}
+<section class="card attendance">
+  <h2>Учёт рабочего времени</h2>
+  <div class="filter-grid">
+    <label class="attendance-employee">
+      Сотрудник
+      <select id="employee">
+        {% for e in employees %}
+        <option value="{{ e.id }}">{{ e.last_name }} {{ e.first_name }} {{ e.middle_name or '' }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="actions">
+      <button type="button" id="start">Начать рабочий день</button>
+      <button type="button" id="end">Завершить рабочий день</button>
+    </div>
+  </div>
+  <p id="message" role="status"></p>
+  <h3>История</h3>
+  <div class="filter-grid">
+    <label>С даты <input type="date" id="from"></label>
+    <label>По дату <input type="date" id="to"></label>
+    <button type="button" id="load">Показать</button>
+  </div>
+<div class="table-wrap"><table><thead><tr><th>Сотрудник</th><th>Начало</th><th>Окончание</th><th>Часы</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<script>
+const api='/api/v1', employee=document.querySelector('#employee'), message=document.querySelector('#message');
+async function request(url, options={}) { const r=await fetch(api+url,{headers:{'Content-Type':'application/json'},...options}); const d=await r.json().catch(()=>({})); if(!r.ok) throw Error(d.detail||'Ошибка запроса'); return d; }
+async function load(){try{const q=new URLSearchParams({employee_id:employee.value});if(document.querySelector('#from').value)q.set('date_from',document.querySelector('#from').value);if(document.querySelector('#to').value)q.set('date_to',document.querySelector('#to').value);const items=await request('/attendance?'+q);document.querySelector('#rows').innerHTML=items.map(x=>`<tr><td>${x.employee_name||''}</td><td>${new Date(x.started_at).toLocaleString('ru-RU')}</td><td>${x.ended_at?new Date(x.ended_at).toLocaleString('ru-RU'):'Идёт'}</td><td>${x.duration_seconds===null?'—':(x.duration_seconds/3600).toFixed(2)}</td></tr>`).join('')||'<tr><td colspan="4">Записей нет</td></tr>';}catch(e){message.textContent=e.message}}
+document.querySelector('#start').onclick=async()=>{try{await request(`/employees/${employee.value}/attendance/start`,{method:'POST',body:'{}'});message.textContent='Рабочий день начат';load()}catch(e){message.textContent=e.message}};
+document.querySelector('#end').onclick=async()=>{try{await request(`/employees/${employee.value}/attendance/end`,{method:'POST',body:'{}'});message.textContent='Рабочий день завершён';load()}catch(e){message.textContent=e.message}};
+document.querySelector('#load').onclick=load;employee.onchange=load;load();
+</script>{% endblock %}

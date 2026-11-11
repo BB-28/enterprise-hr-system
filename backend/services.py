@@ -2,9 +2,10 @@ from __future__ import annotations
 
 from calendar import monthrange
 from datetime import date, datetime, time, timedelta, timezone
+from zoneinfo import ZoneInfo
 from typing import Any, Iterable
 
-from sqlalchemy import func, select
+from sqlalchemy import Integer, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
@@ -18,11 +19,22 @@ from .models import (
     Room,
 )
 
+APP_TIMEZONE = ZoneInfo("Europe/Moscow")
+
+
+def _month_bounds_utc(reference_date: date) -> tuple[datetime, datetime]:
+    first_this_month = reference_date.replace(day=1)
+    last_previous_month = first_this_month - timedelta(days=1)
+    first_previous_month = last_previous_month.replace(day=1)
+    start_local = datetime.combine(first_previous_month, time.min, APP_TIMEZONE)
+    end_local = datetime.combine(first_this_month, time.min, APP_TIMEZONE)
+    return start_local.astimezone(timezone.utc), end_local.astimezone(timezone.utc)
+
 
 def _as_utc(value: datetime) -> datetime:
-    """Нормализует datetime: naive считается временем UTC."""
+    """Naive timestamp считаем локальным временем предприятия (Europe/Moscow)."""
     if value.tzinfo is None:
-        return value.replace(tzinfo=timezone.utc)
+        value = value.replace(tzinfo=APP_TIMEZONE)
     return value.astimezone(timezone.utc)
 
 
@@ -215,7 +227,9 @@ def set_employee_authorized_rooms(
 def start_workday(
     db: Session, employee_id: int, started_at: datetime | None = None
 ) -> AttendanceRecord:
-    employee = db.get(Employee, employee_id)
+    employee = db.scalar(
+        select(Employee).where(Employee.id == employee_id).with_for_update()
+    )
     if employee is None:
         raise ValueError("Сотрудник не найден.")
     opened = db.scalar(
@@ -226,7 +240,16 @@ def start_workday(
     )
     if opened is not None:
         raise ValueError("У сотрудника уже есть незакрытая запись рабочего времени.")
-    started_at = started_at or datetime.now(timezone.utc)
+    started_at = _as_utc(started_at or datetime.now(timezone.utc))
+    overlap = db.scalar(
+        select(AttendanceRecord.id).where(
+            AttendanceRecord.employee_id == employee_id,
+            AttendanceRecord.started_at <= started_at,
+            (AttendanceRecord.ended_at.is_(None)) | (AttendanceRecord.ended_at > started_at),
+        ).limit(1)
+    )
+    if overlap is not None:
+        raise ValueError("Время начала пересекается с существующей записью.")
     return _save(
         db,
         AttendanceRecord(employee_id=employee_id, started_at=started_at),
@@ -236,6 +259,11 @@ def start_workday(
 def end_workday(
     db: Session, employee_id: int, ended_at: datetime | None = None
 ) -> AttendanceRecord:
+    employee = db.scalar(
+        select(Employee).where(Employee.id == employee_id).with_for_update()
+    )
+    if employee is None:
+        raise ValueError("Сотрудник не найден.")
     record = db.scalar(
         select(AttendanceRecord).where(
             AttendanceRecord.employee_id == employee_id,
@@ -245,8 +273,19 @@ def end_workday(
     if record is None:
         raise ValueError("Для сотрудника не найдена открытая запись рабочего времени.")
     ended_at = ended_at or datetime.now(timezone.utc)
-    if _as_utc(ended_at) < _as_utc(record.started_at):
+    ended_at = _as_utc(ended_at)
+    if ended_at < _as_utc(record.started_at):
         raise ValueError("Время окончания не может быть раньше времени начала.")
+    overlap = db.scalar(
+        select(AttendanceRecord.id).where(
+            AttendanceRecord.employee_id == employee_id,
+            AttendanceRecord.id != record.id,
+            AttendanceRecord.started_at < ended_at,
+            (AttendanceRecord.ended_at.is_(None)) | (AttendanceRecord.ended_at > record.started_at),
+        ).limit(1)
+    )
+    if overlap is not None:
+        raise ValueError("Интервал пересекается с другой записью рабочего времени.")
     record.ended_at = ended_at
     return _save(db, record)
 
@@ -262,13 +301,11 @@ def get_attendance_records(
         query = query.where(AttendanceRecord.employee_id == employee_id)
     if date_from is not None:
         query = query.where(
-            AttendanceRecord.started_at >= datetime.combine(date_from, time.min, timezone.utc)
+            func.coalesce(AttendanceRecord.ended_at, datetime.now(timezone.utc)) >= datetime.combine(date_from, time.min, APP_TIMEZONE).astimezone(timezone.utc)
         )
     if date_to is not None:
         query = query.where(
-            AttendanceRecord.started_at < datetime.combine(
-                date_to + timedelta(days=1), time.min, timezone.utc
-            )
+            AttendanceRecord.started_at < datetime.combine(date_to + timedelta(days=1), time.min, APP_TIMEZONE).astimezone(timezone.utc)
         )
     return db.scalars(query).all()
 
@@ -282,66 +319,50 @@ def get_employee_report(
     min_authorized_rooms: int = 2,
     min_hours_last_month: float | None = None,
     reference_date: date | None = None,
-) -> list[Employee]:
-    """Отбирает сотрудников по подчинённым, допускам, подразделениям и часам.
-
-    Часы учитываются только по закрытым интервалам предыдущего календарного месяца.
-    Пустой список помещений/подразделений отключает соответствующий фильтр.
-    """
+) -> list[dict[str, Any]]:
+    """Return filtered employee rows with previous-month attendance totals."""
     if min_subordinates < 0 or min_authorized_rooms < 0:
         raise ValueError("Пороговые количества не могут быть отрицательными.")
-    room_ids = list(dict.fromkeys(int(v) for v in room_ids))
-    department_ids = list(dict.fromkeys(int(v) for v in department_ids))
+    if min_hours_last_month is not None and min_hours_last_month < 0:
+        raise ValueError("Количество часов не может быть отрицательным.")
+    rooms = list(dict.fromkeys(int(v) for v in room_ids))
+    departments = list(dict.fromkeys(int(v) for v in department_ids))
+    reference_date = reference_date or datetime.now(APP_TIMEZONE).date()
+    period_start, period_end = _month_bounds_utc(reference_date)
 
     from sqlalchemy.orm import aliased
     subordinate = aliased(Employee)
-    subordinate_count = (
-        select(func.count(subordinate.id))
-        .where(subordinate.manager_id == Employee.id)
-        .correlate(Employee)
-        .scalar_subquery()
+    subordinate_count = (select(func.count(subordinate.id))
+        .where(subordinate.manager_id == Employee.id).correlate(Employee).scalar_subquery())
+    selected_room_count = (select(func.count(EmployeeRoom.room_id))
+        .where(EmployeeRoom.employee_id == Employee.id, EmployeeRoom.room_id.in_(rooms))
+        .correlate(Employee).scalar_subquery()) if rooms else select(func.cast(0, Integer)).scalar_subquery()
+    clipped_end = func.least(AttendanceRecord.ended_at, period_end)
+    clipped_start = func.greatest(AttendanceRecord.started_at, period_start)
+    hours_expr = (select(func.coalesce(func.sum(func.extract("epoch", clipped_end - clipped_start)), 0) / 3600.0)
+        .where(AttendanceRecord.employee_id == Employee.id,
+               AttendanceRecord.ended_at.is_not(None),
+               AttendanceRecord.started_at < period_end,
+               AttendanceRecord.ended_at > period_start)
+        .correlate(Employee).scalar_subquery())
+
+    query = select(Employee, subordinate_count, selected_room_count, hours_expr).where(
+        subordinate_count >= min_subordinates
     )
-    query = select(Employee).where(subordinate_count >= min_subordinates)
-    if room_ids:
-        selected_room_count = (
-            select(func.count(EmployeeRoom.room_id))
-            .where(
-                EmployeeRoom.employee_id == Employee.id,
-                EmployeeRoom.room_id.in_(room_ids),
-            )
-            .correlate(Employee)
-            .scalar_subquery()
-        )
+    if departments:
+        query = query.where(Employee.department_id.in_(departments))
+    if rooms:
         query = query.where(selected_room_count >= min_authorized_rooms)
-    if department_ids:
-        query = query.where(Employee.department_id.in_(department_ids))
-
     if min_hours_last_month is not None:
-        if min_hours_last_month < 0:
-            raise ValueError("Количество часов не может быть отрицательным.")
-        reference_date = reference_date or date.today()
-        first_day = reference_date.replace(day=1)
-        last_month_end = datetime.combine(first_day, time.min, timezone.utc)
-        previous_month_last_day = first_day - timedelta(days=1)
-        previous_month_start = datetime.combine(
-            previous_month_last_day.replace(day=1), time.min, timezone.utc
-        )
-        total_seconds = (
-            select(func.coalesce(func.sum(
-                func.extract("epoch", AttendanceRecord.ended_at - AttendanceRecord.started_at)
-            ), 0))
-            .where(
-                AttendanceRecord.employee_id == Employee.id,
-                AttendanceRecord.ended_at.is_not(None),
-                AttendanceRecord.started_at >= previous_month_start,
-                AttendanceRecord.ended_at < last_month_end,
-            )
-            .correlate(Employee)
-            .scalar_subquery()
-        )
-        query = query.where(total_seconds >= min_hours_last_month * 3600)
+        query = query.where(hours_expr >= min_hours_last_month)
 
-    return db.scalars(
-        query.options(selectinload(Employee.department))
-        .order_by(Employee.last_name, Employee.first_name)
-    ).all()
+    rows = db.execute(query.options(
+        selectinload(Employee.department), selectinload(Employee.manager),
+        selectinload(Employee.subordinates),
+    ).order_by(Employee.last_name, Employee.first_name)).all()
+    return [{
+        "employee": employee,
+        "subordinate_count": int(subordinates),
+        "selected_room_count": int(room_count),
+        "hours_last_month": float(hours or 0),
+    } for employee, subordinates, room_count, hours in rows]

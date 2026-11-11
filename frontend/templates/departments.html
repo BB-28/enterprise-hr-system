@@ -1,12 +1,14 @@
-{% extends "base.html" %}
+{% extends "registry.html" %}
 {% block title %}Подразделения{% endblock %}
-{% block content %}
-<div class="card"><h2>Подразделения</h2><table>
-<tr><th>Наименование</th><th>Тип</th><th>Руководитель</th><th>Вышестоящее</th></tr>
-{% for d in departments %}<tr>
-<td>{{ d.name }}</td><td>{{ d.department_type.name if d.department_type else '—' }}</td>
-<td>{% if d.head %}{{ d.head.last_name }} {{ d.head.first_name }}{% else %}—{% endif %}</td>
-<td>{{ d.parent.name if d.parent else '—' }}</td>
-</tr>{% else %}<tr><td colspan="4">Нет данных</td></tr>{% endfor %}
-</table></div>
+{% block registries %}
+{% call registry("Подразделения", "departments", "Добавить подразделение", "Редактировать подразделение", "references") %}
+<div class="department-tree" data-list></div>
+{% endcall %}
+{% endblock %}
+{% block departments_fields %}
+{{ field("name", "Наименование", 200, true) }}
+{{ relation("department_type_id", "Тип подразделения", "department_types") }}
+{{ relation("head_id", "Руководитель подразделения", "employees") }}
+{{ relation("parent_id", "Вышестоящее подразделение", "departments") }}
+<label class="wide">Описание <textarea name="description" rows="3"></textarea></label>
 {% endblock %}

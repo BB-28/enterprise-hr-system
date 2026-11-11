@@ -1,9 +1,17 @@
-{% extends "base.html" %}
+{% extends "registry.html" %}
 {% block title %}Помещения{% endblock %}
-{% block content %}
-<div class="card"><h2>Помещения</h2><table>
-<tr><th>Номер</th><th>Наименование</th><th>Этаж</th><th>Описание</th></tr>
-{% for r in rooms %}<tr><td>{{ r.number }}</td><td>{{ r.name }}</td><td>{{ r.floor or '—' }}</td><td>{{ r.description or '—' }}</td></tr>
-{% else %}<tr><td colspan="4">Нет данных</td></tr>{% endfor %}
-</table></div>
+{% block registries %}
+{% call registry("Помещения", "rooms", "Добавить помещение", "Редактировать помещение") %}
+<div class="registry-filters">
+  <label>Поиск по номеру или наименованию <input type="search" data-search></label>
+</div>
+{{ table([("Номер", "number"), ("Наименование", "name"), ("Этаж", "floor"),
+          ("Описание", "description"), ("Рабочих мест", "employee_count"), ("Выдано допусков", "authorized_employee_count")]) }}
+{% endcall %}
+{% endblock %}
+{% block rooms_fields %}
+{{ field("number", "Номер", 50, true) }}
+{{ field("name", "Наименование", 200, true) }}
+<label>Этаж <input type="number" name="floor" step="1" min="-2147483648" max="2147483647"></label>
+<label class="wide">Описание <textarea name="description" rows="3"></textarea></label>
 {% endblock %}

@@ -419,8 +419,11 @@ def employee_report(data: EmployeeReportRequest, db: Session = Depends(get_db)):
         reference_date=data.reference_date,
     )
     result = []
-    for item in items:
+    for row in items:
+        item = row["employee"]
         out = _employee_out(item)
-        out["subordinate_count"] = len(item.subordinates)
+        out["subordinate_count"] = row["subordinate_count"]
+        out["selected_room_count"] = row["selected_room_count"]
+        out["hours_last_month"] = round(row["hours_last_month"], 2)
         result.append(out)
     return {"count": len(result), "items": result}
