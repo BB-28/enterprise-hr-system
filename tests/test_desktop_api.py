@@ -24,6 +24,15 @@ def test_api_client_returns_json_result():
     assert result == [({"status": "ok"}, None)]
 
 
+def test_api_client_uses_successful_http_status_even_if_qt_flags_reply():
+    client = ApiClient("http://localhost:8000")
+    result = []
+
+    client._finished(FakeReply(200, b'{"status":"ok"}', True, "Unknown error"), lambda data, error: result.append((data, error)))
+
+    assert result == [({"status": "ok"}, None)]
+
+
 def test_api_client_surfaces_fastapi_error_detail():
     client = ApiClient("http://localhost:8000")
     result = []

@@ -59,20 +59,22 @@ class ApiClient(QObject):
             data = json.loads(raw.decode("utf-8")) if raw else None
         except (UnicodeDecodeError, json.JSONDecodeError):
             data = None
-        if reply.error() or (status is not None and int(status) >= 400):
+        http_status = int(status) if status is not None else None
+        http_error = http_status is not None and not 200 <= http_status < 300
+        if http_error or (http_status is None and reply.error()):
             message = data.get("detail") if isinstance(data, dict) else None
             if isinstance(message, list):
                 message = "; ".join(str(x.get("msg", x)) for x in message)
-            if status is None and reply.error():
+            if http_status is None and reply.error():
                 error = f"Не удалось подключиться к FastAPI по адресу {self.server_url}. Проверьте, что сервер запущен. Детали: {reply.errorString()}"
             else:
-                error = str(message or reply.errorString() or f"Ошибка сервера ({status})")
+                error = str(message or reply.errorString() or f"Ошибка сервера ({http_status})")
             if reply.error():
                 reply_url = getattr(reply, "url", None)
                 if reply_url:
                     error = f"{error} [{reply_url().toString()}]"
-            if int(status or 0) >= 500:
-                error = f"Ошибка сервера ({status}). {error}"
+            if http_status is not None and http_status >= 500:
+                error = f"Ошибка сервера ({http_status}). {error}"
             if callback: callback(None, error)
         else:
             if callback: callback(data, None)
