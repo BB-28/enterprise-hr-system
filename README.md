@@ -11,27 +11,32 @@
 - Docker Compose для PostgreSQL.
 - Структура проекта и проверки описаны в `docs/architecture.md` и `tests/`.
 
-Веб-страницы учёта смен и отчёта включены в эту доработку. Desktop-клиент открывает тот же веб-интерфейс.
+Веб-интерфейс и нативное PyQt desktop-приложение являются двумя клиентами одного FastAPI backend и PostgreSQL. Desktop использует REST API и не имеет прямого доступа к базе.
 
 ## Windows: запуск
 
-Нужны Python 3.11+ и запущенный Docker Desktop. В PowerShell из корня проекта:
+Нужны Python 3.11+ и запущенный Docker Desktop. В PowerShell из корня проекта подготовьте окружение и базу данных:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 Copy-Item .env.example .env
-python deploy.py
+docker compose up -d --wait db
 ```
 
-`deploy.py` интерактивно проверит среду, установит зависимости и поднимет PostgreSQL. Затем запустите сервер и desktop в отдельных терминалах:
+Запустите FastAPI и веб-интерфейс в первом терминале:
 
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload
+```
+
+Сайт: http://127.0.0.1:8000. API и Swagger: http://127.0.0.1:8000/docs. Для нативного PyQt6-клиента откройте второй терминал и выполните:
+
+```powershell
 .\.venv\Scripts\python.exe desktop\main.py
 ```
 
-Сайт: http://127.0.0.1:8000. API: http://127.0.0.1:8000/docs.
+Адрес API настраивается через `WEB_URL` в `.env`; по умолчанию используется `http://127.0.0.1:8000`. Подробности: [desktop/README.md](desktop/README.md).
 
 ## Linux/Kali
 
