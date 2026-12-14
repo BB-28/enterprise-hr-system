@@ -1,4 +1,4 @@
-# Personnel Registry — актуальная ветка develop
+# Personnel Registry
 
 Система кадрового учёта предприятия. Проект содержит FastAPI REST API, веб-интерфейс, PyQt6 desktop-клиент и PostgreSQL 16. REST API доступен под `/api/v1`, Swagger — `/docs`.
 
@@ -57,4 +57,4 @@ docker compose up -d --wait db
 docker compose exec db psql -U enterprise_hr_system -d enterprise_hr_system
 ```
 
-`.env` содержит локальные настройки и не должен попадать в Git. Пример конфигурации хранится в `.env.example`.
+`.env` содержит локальные настройки приложения. Пример конфигурации хранится в `.env.example`.
